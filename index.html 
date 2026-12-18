@@ -1,0 +1,145 @@
+
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INTER - Market Calendar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081426;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:25px 12px;background:linear-gradient(120deg,#102c50,#087ca5)}
+h1{margin:0;font-size:32px;letter-spacing:4px}
+header p{color:#d7efff}
+main{max-width:650px;margin:auto;padding:15px}
+.panel{background:#13243b;padding:17px;border-radius:14px;margin:15px 0}
+input,button{padding:12px;border-radius:8px;border:0;margin:5px 0;font-size:15px}
+input{width:100%;background:#f1f5f9;color:#111}
+button{background:#08a5d1;color:white;font-weight:bold;cursor:pointer}
+button.danger{background:#bd3949}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.result{background:#1c3552;padding:15px;border-radius:10px;text-align:center}
+.result b{display:block;color:#8bdcff;margin-bottom:10px}
+.number{font-size:28px;font-weight:bold}
+.small{font-size:13px;color:#b8d0e6}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>INTER</h1>
+<p>MARKET RESULT CALENDAR</p>
+</header>
+<main>
+<div class="panel">
+<h3>နေ့စွဲရွေးချယ်ပါ</h3>
+<input type="date" id="date">
+<div class="times" id="results"></div>
+</div>
+
+<div class="panel">
+<h3>Admin Login</h3>
+<input id="email" type="email" placeholder="Admin Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signup()">Create Admin Account</button>
+<button onclick="login()">Login</button>
+<button onclick="logout()" class="danger">Logout</button>
+<p id="status" class="small">Login မဝင်ရသေးပါ။</p>
+<p id="uid" class="small"></p>
+</div>
+
+<div class="panel hidden" id="admin">
+<h3>ရလဒ်ထည့်ရန်</h3>
+<input type="date" id="entryDate">
+<select id="entryTime" style="width:100%;padding:12px;border-radius:8px">
+<option>11:00 AM</option>
+<option>1:00 PM</option>
+<option>3:00 PM</option>
+<option>5:00 PM</option>
+<option>7:00 PM</option>
+<option>9:00 PM</option>
+</select>
+<input id="number" placeholder="ရလဒ်ဂဏန်း ထည့်ပါ">
+<button onclick="saveResult()">Save Result</button>
+<p class="small">ရက်စွဲနဲ့ အချိန်ကို ရွေးပြီး ရလဒ်သိမ်းပါ။</p>
+</div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+apiKey: "AIzaSyADlXeyN8CPSStgY8U9AiRJ8HOl4KDGfqc",
+authDomain: "inter-15df3.firebaseapp.com",
+projectId: "inter-15df3",
+storageBucket: "inter-15df3.firebasestorage.app",
+messagingSenderId: "542522952047",
+appId: "1:542522952047:web:f1a4520f7c4a655be7809a",
+measurementId: "G-492LJ61KEC"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.firestore();
+const times=["11:00 AM","1:00 PM","3:00 PM","5:00 PM","7:00 PM","9:00 PM"];
+const dateInput=document.getElementById("date");
+const today=new Date().toLocaleDateString("en-CA");
+dateInput.value=today;
+document.getElementById("entryDate").value=today;
+
+async function showResults(){
+ const date=dateInput.value;
+ const area=document.getElementById("results");
+ area.innerHTML="";
+ for(const time of times){
+  const id=date+"_"+time.replaceAll(":","").replace(" ","");
+  let value="မထွက်သေးပါ";
+  try{
+   const doc=await db.collection("results").doc(id).get();
+   if(doc.exists)value=doc.data().number;
+  }catch(e){value="ရလဒ်မရနိုင်ပါ";}
+  area.innerHTML+=`<div class="result"><b>${time}</b><div class="number">${value}</div></div>`;
+ }
+}
+dateInput.addEventListener("change",showResults);
+
+async function signup(){
+ try{
+  const u=await auth.createUserWithEmailAndPassword(
+   document.getElementById("email").value,
+   document.getElementById("password").value
+  );
+  alert("Account ဖွင့်ပြီးပါပြီ။ UID ကို သိမ်းထားပါ။");
+ }catch(e){alert(e.message);}
+}
+async function login(){
+ try{await auth.signInWithEmailAndPassword(
+  document.getElementById("email").value,
+  document.getElementById("password").value
+ );}
+ catch(e){alert(e.message);}
+}
+async function logout(){await auth.signOut();}
+auth.onAuthStateChanged(user=>{
+ document.getElementById("admin").classList.toggle("hidden",!user);
+ document.getElementById("status").textContent=user?"Admin Login ဝင်ထားသည်။":"Login မဝင်ရသေးပါ။";
+ document.getElementById("uid").textContent=user?"Admin UID: "+user.uid:"";
+});
+async function saveResult(){
+ const date=document.getElementById("entryDate").value;
+ const time=document.getElementById("entryTime").value;
+ const number=document.getElementById("number").value.trim();
+ if(!date||!number)return alert("ရက်စွဲနဲ့ ရလဒ်ထည့်ပါ။");
+ const id=date+"_"+time.replaceAll(":","").replace(" ","");
+ try{
+  await db.collection("results").doc(id).set({date,time,number});
+  alert("သိမ်းပြီးပါပြီ။");
+  document.getElementById("number").value="";
+  showResults();
+ }catch(e){alert("မသိမ်းနိုင်ပါ။ Database Security Rules ကို ပြင်ဆင်ဖို့လိုပါတယ်။ "+e.message);}
+}
+showResults();
+</script>
+</body>
+</html>
